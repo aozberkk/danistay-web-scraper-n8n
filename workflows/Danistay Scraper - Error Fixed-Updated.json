@@ -1,0 +1,1678 @@
+{
+  "name": "Danistay Scraper - Error Fixed-Updated",
+  "nodes": [
+    {
+      "parameters": {
+        "operation": "update",
+        "collection": "generalResumeParams",
+        "updateKey": "DocType",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1.2,
+      "position": [
+        1456,
+        -1552
+      ],
+      "id": "bd9c5784-d223-471d-a1b7-811370a3dfe4",
+      "name": "Update Page Counter No New",
+      "alwaysOutputData": true,
+      "credentials": {
+        "mongoDb": {
+          "id": "crDUNvgz79kRGARH",
+          "name": "MongoDB account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "collection": "generalResumeParams",
+        "updateKey": "DocType",
+        "fields": "begin_page",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1.2,
+      "position": [
+        5456,
+        -1616
+      ],
+      "id": "890e1253-e8f2-45e9-8cad-d7dc986f9738",
+      "name": "Update Page Counter After Loop",
+      "credentials": {
+        "mongoDb": {
+          "id": "crDUNvgz79kRGARH",
+          "name": "MongoDB account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": "={{ $('Setting Parameters').first().json.random_short_wait }}"
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        5056,
+        -1632
+      ],
+      "id": "96d5cabd-5a99-49c1-a3ee-1bdd9ae15e62",
+      "name": "Wait Short Time",
+      "webhookId": "wait-short-webhook"
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "collection": "decisions",
+        "fields": "index,type,DocType,User,language,Status,Searchable,chamber,baseNo,baseNoDate,id,decisionNo,decisionNoDate,decisionDate,filePath,CommitDesc,DocName,fileName,RDate,Date,Category,stateCouncilId,documentHash,pdfDownloaded",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1.2,
+      "position": [
+        4704,
+        -1648
+      ],
+      "id": "6e280f24-8008-49fd-968a-665246552611",
+      "name": "Insert to MongoDB",
+      "credentials": {
+        "mongoDb": {
+          "id": "crDUNvgz79kRGARH",
+          "name": "MongoDB account"
+        }
+      },
+      "continueOnFail": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "//\"Clean Data\" adımından gelen temizlenmiş verileri alır.\n//index type DocType chamber baseNo documentHash pdfDownloaded vb. tüm bu alanları tek tek alarak MongoDB'ye gönderilecek son (eşleştirme yapar gibi) JSON nesnesini yeniden oluşturur\nconst item = $input.first().json;\n\nconsole.log('Input documentHash:', item.documentHash);\nconsole.log('Input stateCouncilId:', item.stateCouncilId);\n\nreturn [{\n  json: {\n    index: item.index,\n    type: item.type,\n    DocType: item.DocType,\n    User: item.User,\n    language: item.language,\n    Status: item.Status,\n    Searchable: item.Searchable,\n    chamber: item.chamber,\n    baseNo: item.baseNo,\n    baseNoDate: item.baseNoDate,\n    id: item.id,\n    decisionNo: item.decisionNo,\n    decisionNoDate: item.decisionNoDate,\n    decisionDate: item.decisionDate,\n    filePath: item.filePath,\n    CommitDesc: item.CommitDesc,\n    DocName: item.DocName,\n    fileName: item.fileName,\n    RDate: item.RDate,\n    Date: item.Date,\n    Category: item.Category,\n    stateCouncilId: item.stateCouncilId,\n    documentHash: item.documentHash, // ✅ EKLE!\n    pdfDownloaded: item.pdfDownloaded\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4544,
+        -1648
+      ],
+      "id": "e2a5b675-846f-4950-9e36-12eeb84f824d",
+      "name": "Prepare MongoDB Document"
+    },
+    {
+      "parameters": {
+        "amount": "=5"
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        4368,
+        -1648
+      ],
+      "id": "8c5ba6d2-e4bf-4dac-938c-324d4424c6e5",
+      "name": "Wait Random Time",
+      "webhookId": "wait-random-webhook",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "//Insert to MongoDB düğümüne gitmeden önce veri paketini hafifletir. Bu sayede decisions koleksiyonunuzda sadece gerekli bilgileri saklarsınız, PDF oluşturmak için kullanılan devasa geçici HTML verilerini değil.\nconst item = $input.first();\n\n// htmlContent, data, pdfRequest'i sil\nconst cleanedJson = {...item.json};\ndelete cleanedJson.htmlContent;\ndelete cleanedJson.pdfRequest;\ndelete cleanedJson.data; // ✅ BUNU EKLE!\n\nreturn [{\n  json: cleanedJson,\n  binary: item.binary\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4144,
+        -1648
+      ],
+      "id": "0555bb72-7603-4c0d-ac7d-ff64e8ade66f",
+      "name": "Clean Data"
+    },
+    {
+      "parameters": {
+        "url": "=https://karararama.danistay.gov.tr/getDokuman?id={{ $json.stateCouncilId }}&arananKelime=",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "={{ $('Setting Parameters').first().json.user_agent }}"
+            },
+            {
+              "name": "Accept",
+              "value": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+            },
+            {
+              "name": "Accept-Language",
+              "value": "tr-TR,tr;q=0.9"
+            },
+            {
+              "name": "Referer",
+              "value": "https://karararama.danistay.gov.tr/"
+            },
+            {
+              "name": "DNT",
+              "value": "1"
+            },
+            {
+              "name": "Connection",
+              "value": "keep-alive"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 120000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2480,
+        -1696
+      ],
+      "id": "8c12d842-8a05-4281-9700-0f875f81049b",
+      "name": "HTTP Get HTML Document",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1888,
+        -1712
+      ],
+      "id": "87138852-8e1f-4e9a-80e7-89ac1f663b23",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "jsCode": "const finalIds = $input.first().json.final_ids;\nconst parsedData = $('Response Parser').all();\nconst output = [];\nfor (const id of finalIds) {\n  const item = parsedData.find(x => x.json.stateCouncilId === id);\n  if (item) output.push(item);\n}\nreturn output;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1712,
+        -1712
+      ],
+      "id": "29546ac6-89e0-49cf-a782-a4ed56915cb4",
+      "name": "Prepare Items for Loop"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "check-length",
+              "leftValue": "={{ $json.final_ids }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "array",
+                "operation": "lengthNotEquals",
+                "rightType": "number"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1408,
+        -1696
+      ],
+      "id": "9ae86e70-1511-4740-8884-82a2ac5df282",
+      "name": "If Check for New IDs"
+    },
+    {
+      "parameters": {
+        "jsCode": "const existing = $('Aggregate Existing Data').first();\nconst existingIds = existing?.json?.existingStateCouncilIds || [];\nconst allIds = $('Aggregate All IDs').first().json.stateCouncilIds;\nconst finalIds = allIds.filter(id => !existingIds.includes(id));\nreturn [{json: {final_ids: finalIds}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1184,
+        -1696
+      ],
+      "id": "0249733e-ffc9-4bb5-8651-b39f38a82325",
+      "name": "Compare IDs"
+    },
+    {
+      "parameters": {
+        "fieldsToAggregate": {
+          "fieldToAggregate": [
+            {
+              "fieldToAggregate": "stateCouncilId",
+              "renameField": true,
+              "outputFieldName": "existingStateCouncilIds"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        960,
+        -1696
+      ],
+      "id": "36bc3163-d3af-4ff0-9e07-e84b686790e1",
+      "name": "Aggregate Existing Data"
+    },
+    {
+      "parameters": {
+        "collection": "decisions",
+        "options": {},
+        "query": "={{ JSON.stringify({ stateCouncilId: { $in: $json.stateCouncilIds } }) }}"
+      },
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1.2,
+      "position": [
+        736,
+        -1696
+      ],
+      "id": "7e1ac3ea-f0e0-4f19-94c5-8246424202ad",
+      "name": "DB Check for Existing Ids",
+      "alwaysOutputData": true,
+      "credentials": {
+        "mongoDb": {
+          "id": "crDUNvgz79kRGARH",
+          "name": "MongoDB account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fieldsToAggregate": {
+          "fieldToAggregate": [
+            {
+              "fieldToAggregate": "stateCouncilId",
+              "renameField": true,
+              "outputFieldName": "stateCouncilIds"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        512,
+        -1696
+      ],
+      "id": "2f6127f5-f08d-4d12-befb-a370fe662c89",
+      "name": "Aggregate All IDs"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "collection": "generalResumeParams",
+        "updateKey": "DocType",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1.2,
+      "position": [
+        512,
+        -1984
+      ],
+      "id": "59b2c4e6-4afe-4dd4-91af-e81f8b5f7f81",
+      "name": "Reset Page to 1",
+      "credentials": {
+        "mongoDb": {
+          "id": "crDUNvgz79kRGARH",
+          "name": "MongoDB account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "reset-check",
+              "leftValue": "={{ $json.resetPage }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        288,
+        -1840
+      ],
+      "id": "735f1ea9-6039-45d3-aea6-77e098f0bac4",
+      "name": "Check If Reset Needed"
+    },
+    {
+      "parameters": {
+        "amount": 300
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        288,
+        -2128
+      ],
+      "id": "db662876-2070-40dd-b399-37c6e43c0395",
+      "name": "Error Wait 5 Min",
+      "webhookId": "error-wait-webhook"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "error-check",
+              "leftValue": "={{ $json.error }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        64,
+        -1968
+      ],
+      "id": "c48213ab-d28d-4e58-a328-6f48faf9caf0",
+      "name": "Check If Error"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst firstItem = items[0];\nconst response = firstItem.json;\n\nconsole.log('API Response:', JSON.stringify(response));\n\n// bir HTTP hatası olmasa bile (yani 200 OK yanıtı gelse bile), Danıştay API'sinin kendi içinde bir hata döndürüp döndürmediğini kontrol eder.\nif (!response || response.data === null || response.metadata?.FMTY === 'ERROR') {\n  const errorMsg = response?.metadata?.FMTE || 'Bilinmeyen API hatası';\n  console.log('API HATA:', errorMsg);\n  console.log('Rate limit veya bot detection olabilir. 5 dakika bekleniyor...');\n  \n  return [{ json: { \n    error: true, \n    message: errorMsg,\n    waitTime: 300,\n    resetPage: false\n  }}];\n}\n\nconst respData = response.data;\nconst rows = respData?.data || [];\n//API'den gelen veri listesinin (rows) boş olup olmadığını kontrol eder (if \nif (rows.length === 0) {\n  console.log('Hiç veri yok, sayfa 1e resetleniyor');\n  return [{ json: { resetPage: true, rows: [] } }];\n}\n\n// ========================================\n// ✅ YENİ: STRING PARSE FONKSİYONU\n// \"2025/3777\" → { year: 2025, number: 3777 }\n// ========================================\nfunction parseNoField(noStr) {\n  if (!noStr) return { year: null, number: null };\n  \n  const cleaned = String(noStr).trim();\n  const parts = cleaned.split('/');\n  \n  if (parts.length === 2) {\n    const year = parseInt(parts[0]) || null;\n    const number = parseInt(parts[1]) || null;\n    return { year, number };\n  }\n  \n  return { year: null, number: null };\n}\n\n// parseTrDate fonksiyonu (değişmedi)\nfunction parseTrDate(dateStr) {\n  if (!dateStr) return null;\n  const match = String(dateStr).match(/^\\s*(\\d{2})\\.(\\d{2})\\.(\\d{4})\\s*$/);\n  if (!match) return null;\n  const [_, dd, mm, yyyy] = match;\n  const date = new Date(Date.UTC(parseInt(yyyy), parseInt(mm) - 1, parseInt(dd)));\n  return Math.floor(date.getTime() / 1000);\n}\n\nconst now = new Date();\nconst rdateIso = now.toISOString();\nconst nowEpoch = Math.floor(now.getTime() / 1000);\n\nconst output = [];\n//API'den gelen 50 adetlik rows dizisi içinde bir for döngüsü başlatır. Döngü içindeki her bir karar için ayrıştırır\nfor (const row of rows) {\n  if (!row?.id) continue;\n  \n  const stateCouncilId = parseInt(row.id);\n  const chamber = String(row.daireKurul || row.c || '').trim();\n  const kararTarihi = String(row.kararTarihi || '').trim();\n  \n  // ========================================\n  // ✅✅✅ ÇÖZÜM: STRING PARSE\n  // ========================================\n  const esasParsed = parseNoField(row.esasNo);\n  const kararParsed = parseNoField(row.kararNo);\n  \n  const baseNoDate = esasParsed.year;      // 2025\n  const baseNo = esasParsed.number;        // 3777\n  const decisionNoDate = kararParsed.year; // 2025\n  const decisionNo = kararParsed.number;   // 4587\n  \n  console.log(`Row ${stateCouncilId}: esasNo=\"${row.esasNo}\" → ${baseNoDate}/${baseNo}, kararNo=\"${row.kararNo}\" → ${decisionNoDate}/${decisionNo}`);\n  // ========================================\n  \n  const decisionDate = parseTrDate(kararTarihi);\n  \n  const fileName = `${stateCouncilId}.pdf`;\n  const filePath = `stateCouncil/pdf/${fileName}`;\n  \n  // CommitDesc oluşturma\n  const esasStr = (baseNoDate && baseNo) ? `${baseNoDate}/${baseNo}` : (row.esasNo || '');\n  const kararStr = (decisionNoDate && decisionNo) ? `${decisionNoDate}/${decisionNo}` : (row.kararNo || '');\n  const commitDesc = `${esasStr} E. , ${kararStr} K. - ${chamber} - ${kararTarihi}`.trim();\n  \n  output.push({\n    json: {\n      index: 'gsi_danistay_alias',\n      type: '_doc',\n      DocType: 'danistay',\n      User: 'scrapy',\n      language: 'turkce',\n      Status: -1,\n      Searchable: true,\n      chamber: chamber,\n      baseNo: baseNo,                   // ✅ Integer\n      baseNoDate: baseNoDate,           // ✅ Integer\n      id: `multipage_danistay_${stateCouncilId}`,\n      decisionNo: decisionNo,           // ✅ Integer\n      decisionNoDate: decisionNoDate,   // ✅ Integer\n      decisionDate: decisionDate,\n      filePath: filePath,\n      CommitDesc: commitDesc,\n      DocName: `multipage_danistay_${stateCouncilId}`,\n      fileName: fileName,\n      RDate: rdateIso,\n      Date: nowEpoch,\n      Category: chamber,\n      stateCouncilId: stateCouncilId,\n      documentHash: null\n    }\n  });\n}\n\nconsole.log('✅ Parse edildi:', output.length);\nconsole.log('📊 İlk kayıt örneği:', JSON.stringify(output[0]?.json, null, 2));\n\nreturn output;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -144,
+        -1968
+      ],
+      "id": "de9e85f9-1197-4128-9b96-832653d3fb1d",
+      "name": "Response Parser"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$json.base_url}}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "={{ $json.user_agent }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json, text/plain, */*"
+            },
+            {
+              "name": "Accept-Language",
+              "value": "tr-TR,tr;q=0.9"
+            },
+            {
+              "name": "Accept-Encoding",
+              "value": "gzip, deflate, br"
+            },
+            {
+              "name": "Origin",
+              "value": "https://karararama.danistay.gov.tr"
+            },
+            {
+              "name": "Referer",
+              "value": "https://karararama.danistay.gov.tr/"
+            },
+            {
+              "name": "DNT",
+              "value": "1"
+            },
+            {
+              "name": "Connection",
+              "value": "keep-alive"
+            },
+            {
+              "name": "Sec-Fetch-Dest",
+              "value": "empty"
+            },
+            {
+              "name": "Sec-Fetch-Mode",
+              "value": "cors"
+            },
+            {
+              "name": "Sec-Fetch-Site",
+              "value": "same-origin"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.apiRequestBody }}",
+        "options": {
+          "redirect": {
+            "redirect": {}
+          },
+          "timeout": 120000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -544,
+        -1984
+      ],
+      "id": "78551ce6-6cf7-4944-b837-5d89c06c63c9",
+      "name": "Http Request for List",
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "amount": 10
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -928,
+        -1984
+      ],
+      "id": "8c52ef20-4ffd-4095-9e20-e3802f4a4b5f",
+      "name": "Initial Wait",
+      "webhookId": "initial-wait-webhook"
+    },
+    {
+      "parameters": {
+        "collection": "generalResumeParams",
+        "options": {},
+        "query": "{\"DocType\":\"danistay\"}"
+      },
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1.2,
+      "position": [
+        -1312,
+        -1984
+      ],
+      "id": "a585991a-0297-4dcd-b6e3-4a57b97fbf4f",
+      "name": "DB Check for Begin Page",
+      "credentials": {
+        "mongoDb": {
+          "id": "crDUNvgz79kRGARH",
+          "name": "MongoDB account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 */50 * * * *"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -1536,
+        -1984
+      ],
+      "id": "0432b06e-20ba-45f8-ae53-8a2815ed7da4",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "=/data/stateCouncil/pdf/{{ $json.stateCouncilId }}.pdf",
+        "options": {
+          "append": false
+        }
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        3952,
+        -1648
+      ],
+      "id": "ca2fd447-fdee-4bd7-9ea8-2ef97985d1f6",
+      "name": "Save to PDF"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://browserless:3000/pdf",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.pdfRequest }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          },
+          "timeout": 120000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3360,
+        -1664
+      ],
+      "id": "439098d4-f89f-45b1-a8bc-ecdf118c55b3",
+      "name": "HTTP Convert to PDF",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput",
+      "notes": "Convert HTML to PDF using browserless"
+    },
+    {
+      "parameters": {
+        "jsCode": "//Ham PDF verisini ve ilgili meta veriyi birleştirmek, PDF'in başarıyla oluşturulduğunu bir \"bayrak\" (flag) ile işaretlemek ve veriyi diske kaydetme adımına (Save to PDF) hazırlamaktır.\nconst item = $input.first();\n\nconsole.log('PDF size:', item.binary?.data?.fileSize || 0);\nconsole.log('stateCouncilId:', item.json.stateCouncilId);\n\nreturn [{\n  json: {\n    ...item.json, // Input'taki TÜM metadata\n    pdfDownloaded: true,\n    pdfSize: item.binary?.data?.fileSize || 0\n  },\n  binary: item.binary\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3776,
+        -1648
+      ],
+      "id": "3cba8e2c-2d1c-415e-aff6-12e1f408f17b",
+      "name": "Process PDF Response"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first();\nconst beginPage = item.json?.begin_page || 1;\n\n// 2020-2025 arası yıl rotasyonu\nconst years = [2025, 2024, 2023, 2022, 2021, 2020];\nconst yearIndex = Math.floor(beginPage / 50) % years.length; // Her 50 sayfada yıl değiş\nconst targetYear = years[yearIndex];\n\n// Farklı keyword'ler\nconst keywords = [\"ama\", \"ancak\", \"karar\", \"hukuk\", \"dava\"];\nconst keywordIndex = Math.floor(beginPage / 10) % keywords.length; // Her 10 sayfada kelime değiş\n\nconsole.log('Page:', beginPage, '| Year:', targetYear, '| Keyword:', keywords[keywordIndex]);\n\nreturn [{\n  json: {\n    begin_page: beginPage,\n    target_year: targetYear,\n    search_keyword: keywords[keywordIndex],\n    random_wait: Math.floor(Math.random() * 60) + 60,\n    random_short_wait: Math.floor(Math.random() * 30) + 30,\n    first_random_timeout: 120000,\n    base_url: 'https://karararama.danistay.gov.tr/aramalist',\n    user_agent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1104,
+        -1984
+      ],
+      "id": "f48b7cbb-bbd1-4e16-95f8-e7ffbc9f4cad",
+      "name": "Setting Parameters"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first();\n\nconst requestBody = {\n  data: {\n    andKelimeler: [item.json.search_keyword], // Dinamik keyword\n    orKelimeler: [],\n    notAndKelimeler: [],\n    notOrKelimeler: [],\n    pageNumber: item.json.begin_page,\n    pageSize: 50 // 5 → 50 (Daha fazla veri)\n  }\n};\n\nconsole.log('Searching:', item.json.search_keyword, '| Year:', item.json.target_year, '| Page:', item.json.begin_page);\n\nreturn [{\n  json: {\n    ...item.json,\n    apiRequestBody: requestBody\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -720,
+        -1984
+      ],
+      "id": "44de2413-876a-4134-a55c-d254885e0d49",
+      "name": "Prepare API Body"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ========================================\n// UNIFIED NODE: HTML Processing + PDF Preparation\n// ========================================\n\n// Merge Metadata node'undan gelen data (artık TÜM metadata + HTML birlikte!)\nconst item = $input.first();\nconst htmlContent = item.json.data || item.json.htmlResponse || '';\nconst originalMetadata = item.json; // ✅ Artık TÜM metadata burada!\n\nconsole.log('🔵 stateCouncilId:', originalMetadata.stateCouncilId);\nconsole.log('📊 baseNo:', originalMetadata.baseNo);\nconsole.log('📊 baseNoDate:', originalMetadata.baseNoDate);\nconsole.log('📊 decisionNo:', originalMetadata.decisionNo);\nconsole.log('📊 decisionNoDate:', originalMetadata.decisionNoDate);\nconsole.log('📄 Raw HTML length:', htmlContent.length);\n\n// ========================================\n// 1. DANISTAY LOGO (BASE64)\n// ========================================\nconst danistayLogo = `data:image/png;base64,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`;\n\n// ========================================\n// 2. HTML CLEANING & CONTENT EXTRACTION\n// ========================================\nlet cleanContent = htmlContent;\n\n// <p id=\"hiddencontent\"> içindeki asıl içeriği çıkar\nconst hiddenMatch = htmlContent.match(/<p id=\"hiddencontent\"[^>]*>([\\s\\S]*?)<\\/p>/i);\nif (hiddenMatch) {\n  cleanContent = hiddenMatch[1];\n  \n  // HTML entity'leri decode et\n  cleanContent = cleanContent\n    .replace(/&lt;/g, '<')\n    .replace(/&gt;/g, '>')\n    .replace(/&quot;/g, '\"')\n    .replace(/&amp;/g, '&')\n    .replace(/<br>/g, '\\n')\n    .replace(/<\\/br>/g, '\\n');\n}\n\n// Eğer hiddencontent bulunamazsa, body'den al\nif (!hiddenMatch) {\n  const bodyMatch = htmlContent.match(/<body[^>]*>([\\s\\S]*)<\\/body>/i);\n  if (bodyMatch) {\n    cleanContent = bodyMatch[1];\n  }\n}\n\n// Gereksiz tagları temizle\ncleanContent = cleanContent\n  .replace(/<script[^>]*>[\\s\\S]*?<\\/script>/gi, '')\n  .replace(/<style[^>]*>[\\s\\S]*?<\\/style>/gi, '')\n  .replace(/<[^>]+>/g, '')\n  .replace(/\\s+/g, ' ')\n  .trim();\n\n// ========================================\n// BAŞLIK METADATA TEMİZLEME\n// ========================================\nconst contentStartKeywords = [\n  'İSTEMİN KONUSU',\n  'YARGILAMA SÜRECİ',\n  'TEMYİZ EDENİN İDDİALARI',\n  'KARŞI TARAFIN SAVUNMASI',\n  'Dava konusu istem'\n];\n\nlet contentStartIndex = -1;\nfor (const keyword of contentStartKeywords) {\n  const index = cleanContent.indexOf(keyword);\n  if (index > -1) {\n    contentStartIndex = index;\n    break;\n  }\n}\n\nif (contentStartIndex > -1) {\n  cleanContent = cleanContent.substring(contentStartIndex);\n} else {\n  if (cleanContent.length > 500) {\n    const esasNoIndex = cleanContent.indexOf('Esas No :');\n    if (esasNoIndex > -1) {\n      const secondEsasNo = cleanContent.indexOf('Esas No :', esasNoIndex + 10);\n      if (secondEsasNo > -1) {\n        const afterSecondEsas = cleanContent.substring(secondEsasNo + 50);\n        const nextSectionMatch = afterSecondEsas.match(/[A-ZÇĞIÖŞÜİ]{3,}[^a-z]{0,20}:/);\n        if (nextSectionMatch) {\n          contentStartIndex = secondEsasNo + 50 + nextSectionMatch.index;\n          cleanContent = cleanContent.substring(contentStartIndex);\n        }\n      }\n    }\n  }\n}\n\ncleanContent = cleanContent\n  .replace(/^[\\s\\S]*?\"İçtihat Metni\"[\\s\\S]*?(İSTEMİN KONUSU|YARGILAMA|Dava konusu)/i, '$1')\n  .replace(/^Danıştay.*?Karar No.*?\\d{4}\\/\\d+/i, '')\n  .replace(/^T\\.C\\.?\\s*D\\s*A\\s*N\\s*I\\s*Ş\\s*T\\s*A\\s*Y.*?Karar No.*?\\d{4}\\/\\d+/gi, '')\n  .trim();\n\nconsole.log('✅ Clean content length:', cleanContent.length);\nconsole.log('📝 Content starts with:', cleanContent.substring(0, 100));\n\n// ========================================\n// 3. METADATA EXTRACTION\n// ========================================\nconst stateCouncilId = originalMetadata.stateCouncilId;\nconst chamber = originalMetadata.chamber || '';\n\n// ✅ DÜZELTME: formatValue yerine daha sağlam string formatting\nconst baseNoDate = originalMetadata.baseNoDate || '';\nconst baseNo = originalMetadata.baseNo || '';\nconst decisionNoDate = originalMetadata.decisionNoDate || '';\nconst decisionNo = originalMetadata.decisionNo || '';\n\nconst esasNo = baseNoDate && baseNo ? `${baseNoDate}/${baseNo}` : '/';\nconst kararNo = decisionNoDate && decisionNo ? `${decisionNoDate}/${decisionNo}` : '/';\n\nconsole.log('✅ Esas No:', esasNo);\nconsole.log('✅ Karar No:', kararNo);\nconsole.log('📊 baseNoDate:', baseNoDate, '| baseNo:', baseNo);\nconsole.log('📊 decisionNoDate:', decisionNoDate, '| decisionNo:', decisionNo);\n\n// ========================================\n// 4. HTML TEMPLATE\n// ========================================\nconst finalHtml = `\n<!DOCTYPE html>\n<html>\n<head>\n  <meta charset=\"UTF-8\">\n  <style>\n    @page { size: A4; margin: 2cm; }\n    body {\n      font-family: 'Times New Roman', Times, serif;\n      font-size: 11pt;\n      line-height: 1.5;\n      color: #000;\n      margin: 0;\n      padding: 0;\n    }\n    .header { text-align: center; margin-bottom: 20px; }\n    .logo { width: 150px; height: auto; margin-bottom: 10px; }\n    .ictihat-title { color: #C41E3A; font-size: 14pt; font-weight: normal; margin: 10px 0; }\n    .metadata { text-align: left; font-size: 10pt; line-height: 1.4; margin: 20px 0; padding-left: 0; }\n    .tc-title { font-size: 11pt; font-weight: normal; letter-spacing: 0.1em; margin: 2px 0; }\n    .chamber-title { font-size: 10pt; font-weight: bold; margin: 2px 0; }\n    .case-info { font-size: 10pt; margin: 2px 0; }\n    .content { text-align: justify; margin-top: 20px; font-size: 10pt; line-height: 1.6; white-space: pre-wrap; word-wrap: break-word; }\n  </style>\n</head>\n<body>\n  <div class=\"header\">\n    <img src=\"${danistayLogo}\" class=\"logo\" alt=\"Danıştay\">\n    <div class=\"ictihat-title\">\"İçtihat Metni\"</div>\n  </div>\n  <div class=\"metadata\">\n    <div class=\"tc-title\">T.C.</div>\n    <div class=\"tc-title\">D A N I Ş T A Y</div>\n    <div class=\"chamber-title\">${chamber}</div>\n    <div class=\"case-info\">Esas No : ${esasNo}</div>\n    <div class=\"case-info\">Karar No : ${kararNo}</div>\n  </div>\n  <div class=\"content\">${cleanContent}</div>\n</body>\n</html>\n`;\n\nconsole.log('📝 Final HTML length:', finalHtml.length);\n\n// ========================================\n// 5. HASH\n// ========================================\nfunction simpleHash(str) {\n  let hash = 0;\n  for (let i = 0; i < str.length; i++) {\n    const char = str.charCodeAt(i);\n    hash = ((hash << 5) - hash) + char;\n    hash = hash & hash;\n  }\n  return Math.abs(hash).toString(16);\n}\n\nconst documentHash = simpleHash(cleanContent);\nconsole.log('🔐 Document hash:', documentHash);\n\n// ========================================\n// 6. PDF REQUEST\n// ========================================\nconst pdfRequest = {\n  html: finalHtml,\n  options: {\n    displayHeaderFooter: false,\n    printBackground: true,\n    format: 'A4',\n    preferCSSPageSize: false,\n    scale: 1,\n    margin: { top: '2cm', bottom: '2cm', left: '2cm', right: '2cm' }\n  }\n};\n\n// ========================================\n// 7. RETURN\n// ========================================\nreturn [{\n  json: {\n    ...originalMetadata,\n    htmlContent: finalHtml,\n    documentHash: documentHash,\n    pdfRequest: pdfRequest\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3008,
+        -1680
+      ],
+      "id": "5afab8ec-8779-412a-9fde-1bdafc42c3b6",
+      "name": "Process HTML & Prepare PDF",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ================================================\n// PREPARE ERROR DATA FOR ERROR HANDLER\n// Main Workflow → Error Handler Subworkflow iletişimi\n// ================================================\n\nconst errorNode = $input.first();\n\n// Loop'tan metadata al (eğer loop içinde çalışıyorsak)\nlet originalMetadata = {};\ntry {\n  originalMetadata = $('Loop Over Items').last().json || {};\n} catch (e) {\n  console.log('⚠️ Loop metadata bulunamadı, devam ediliyor...');\n}\n\n// Hata var mı kontrol et\nif (!errorNode.json.error && !errorNode.json.message && (!errorNode.json.statusCode || errorNode.json.statusCode < 400)) {\n  console.log('✅ Hata yok, Error Handler çağrılmayacak');\n  return []; // Boş döndür, Error Handler çağrılmaz\n}\n\n// ================================================\n// ERROR DATA STRUCTURE\n// ⚠️ Error Handler Subworkflow'un beklediği format\n// Hem flat hem nested field'ları gönder\n// ================================================\nconst errorData = {\n  // Error messages - multiple formats\n  errorMessage: errorNode.json.message || errorNode.json.error || errorNode.json.errorMessage || 'Unknown error',\n  message: errorNode.json.message || errorNode.json.error || '',\n  error: errorNode.json.error || '',\n  \n  // Error stack\n  errorStack: errorNode.json.stack || '',\n  stack: errorNode.json.stack || '',\n  \n  // HTTP status\n  httpStatus: errorNode.json.statusCode || errorNode.json.code || errorNode.json.httpStatus || null,\n  statusCode: errorNode.json.statusCode || null,\n  \n  // Workflow info\n  workflowName: 'Danistay Scraper - Error Fixed-Updated',\n  executionId: $workflow.id || 'unknown',\n  nodeName: 'Http Request for List', // ⚠️⚠️⚠️ HER NODE İÇİN DEĞİŞTİR! ⚠️⚠️⚠️\n  \n  // State Council ID\n  stateCouncilId: originalMetadata?.stateCouncilId || null,\n  \n  // Affected data - flat format\n  chamber: originalMetadata?.chamber || '',\n  baseNo: originalMetadata?.baseNo || null,\n  decisionNo: originalMetadata?.decisionNo || null,\n  filePath: originalMetadata?.filePath || '',\n  url: errorNode.json.url || originalMetadata?.url || '',\n  \n  // Affected data - nested format (duplicate for safety)\n  affectedData: {\n    chamber: originalMetadata?.chamber || '',\n    baseNo: originalMetadata?.baseNo || null,\n    decisionNo: originalMetadata?.decisionNo || null,\n    filePath: originalMetadata?.filePath || '',\n    url: errorNode.json.url || originalMetadata?.url || ''\n  }\n};\n\nconsole.log('🔴 Error captured from:', errorData.nodeName);\nconsole.log('📝 Error message:', errorData.errorMessage);\nconsole.log('🏛️ State Council ID:', errorData.stateCouncilId);\n\nreturn [{ json: errorData }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -288,
+        -2208
+      ],
+      "id": "9c264d95-2ad1-4404-8cac-89f8f79ff9ec",
+      "name": "Prepare Error -Http Request for List",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// ================================================\n// PREPARE ERROR DATA - FULL CLEANING & FIX\n// ================================================\n\nconst errorNode = $input.first();\n\n// Loop metadata\nlet originalMetadata = {};\ntry {\n  const loopNode = $('Loop Over Items');\n  if (loopNode && loopNode.last) {\n    originalMetadata = loopNode.last().json || {};\n  }\n} catch (e) {\n  console.log('⚠️ Loop metadata bulunamadı');\n}\n\n// ================================================\n// TEMİZLEME FONKSİYONU - KRİTİK!\n// ================================================\nfunction cleanStringForJson(str) {\n  if (!str) return '';\n  str = String(str);\n  return str\n    .replace(/\\\\/g, '\\\\\\\\')\n    .replace(/\"/g, '\\\\\"')\n    .replace(/\\n/g, '\\\\n')\n    .replace(/\\r/g, '\\\\r')\n    .replace(/\\t/g, '\\\\t')\n    .trim();\n}\n\n// Hata kontrolü\nif (!errorNode.json.error && !errorNode.json.message && \n    (!errorNode.json.statusCode || errorNode.json.statusCode < 400)) {\n  console.log('✅ Hata yok');\n  return [];\n}\n\n// ERROR DATA\nlet errorData = {};\nif (errorNode.json.error && typeof errorNode.json.error === 'object') {\n  const nestedError = errorNode.json.error;\n  errorData = {\n    errorMessage: cleanStringForJson(nestedError.message),\n    message: cleanStringForJson(nestedError.message),\n    error: cleanStringForJson(nestedError.message),\n    errorStack: cleanStringForJson(nestedError.stack).substring(0, 1500),\n    stack: cleanStringForJson(nestedError.stack).substring(0, 1500),\n    httpStatus: nestedError.status || nestedError.statusCode || null,\n    statusCode: nestedError.status || nestedError.statusCode || null,\n    errorCode: nestedError.code || null\n  };\n} else {\n  errorData = {\n    errorMessage: cleanStringForJson(errorNode.json.message || errorNode.json.error),\n    message: cleanStringForJson(errorNode.json.message),\n    error: cleanStringForJson(errorNode.json.error || ''),\n    errorStack: cleanStringForJson(errorNode.json.stack).substring(0, 1500),\n    stack: cleanStringForJson(errorNode.json.stack).substring(0, 1500),\n    httpStatus: errorNode.json.statusCode || errorNode.json.httpStatus || null,\n    statusCode: errorNode.json.statusCode || null,\n    errorCode: errorNode.json.code || null\n  };\n}\n\n// FULL ERROR DATA\nreturn [{\n  json: {\n    ...errorData,\n    workflowName: 'Danistay Scraper - Error Fixed-Updated',\n    executionId: $workflow.id || 'unknown',\n    nodeName: 'IF: Has Error? Insert to MongoDB',  // ⚠️ HER NODE İÇİN FARKLI!\n    stateCouncilId: originalMetadata?.stateCouncilId || null,\n    chamber: cleanStringForJson(originalMetadata?.chamber || ''),\n    baseNo: originalMetadata?.baseNo || null,\n    decisionNo: originalMetadata?.decisionNo || null,\n    filePath: cleanStringForJson(originalMetadata?.filePath || ''),\n    url: cleanStringForJson(errorNode.json.url || originalMetadata?.url || ''),\n    affectedData: {\n      chamber: cleanStringForJson(originalMetadata?.chamber || ''),\n      baseNo: originalMetadata?.baseNo || null,\n      decisionNo: originalMetadata?.decisionNo || null,\n      filePath: cleanStringForJson(originalMetadata?.filePath || ''),\n      url: cleanStringForJson(errorNode.json.url || originalMetadata?.url || '')\n    }\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5072,
+        -1824
+      ],
+      "id": "b94efa9b-4889-4a67-85ca-d977fe51a3ed",
+      "name": "Prepare Error - Insert to MongoDB"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ================================================\n// PREPARE ERROR DATA - FULL CLEANING & FIX\n// ================================================\n\nconst errorNode = $input.first();\n\n// Loop'tan metadata al\nlet originalMetadata = {};\ntry {\n  const loopNode = $('Loop Over Items');\n  if (loopNode && loopNode.last) {\n    originalMetadata = loopNode.last().json || {};\n  }\n} catch (e) {\n  console.log('⚠️ Loop metadata bulunamadı');\n}\n\n// ================================================\n// TEMİZLEME FONKSİYONLARI - KRİTİK!\n// ================================================\nfunction cleanStringForJson(str) {\n  if (!str) return '';\n  // Önce string'e çevir\n  str = String(str);\n  // JSON için güvenli hale getir\n  return str\n    .replace(/\\\\/g, '\\\\\\\\')     // Backslash'ları escape et\n    .replace(/\"/g, '\\\\\"')        // Tırnakları escape et  \n    .replace(/\\n/g, '\\\\n')       // Newline'ları escape et\n    .replace(/\\r/g, '\\\\r')       // Carriage return'leri escape et\n    .replace(/\\t/g, '\\\\t')       // Tab'ları escape et\n    .trim();\n}\n\n// ================================================\n// ERROR DATA EXTRACTION\n// ================================================\nlet errorData = {};\nlet hasError = false;\n\nif (errorNode.json.error && typeof errorNode.json.error === 'object') {\n  const nestedError = errorNode.json.error;\n  errorData = {\n    errorMessage: cleanStringForJson(nestedError.message),\n    message: cleanStringForJson(nestedError.message),\n    error: cleanStringForJson(nestedError.message),\n    errorStack: cleanStringForJson(nestedError.stack).substring(0, 1500),\n    stack: cleanStringForJson(nestedError.stack).substring(0, 1500),\n    httpStatus: nestedError.status || nestedError.statusCode || nestedError.code || null,\n    statusCode: nestedError.status || nestedError.statusCode || null,\n    errorCode: nestedError.code || null\n  };\n  hasError = true;\n} else if (errorNode.json.message || errorNode.json.error) {\n  errorData = {\n    errorMessage: cleanStringForJson(errorNode.json.message || errorNode.json.error),\n    message: cleanStringForJson(errorNode.json.message || errorNode.json.error),\n    error: cleanStringForJson(errorNode.json.error || ''),\n    errorStack: cleanStringForJson(errorNode.json.stack).substring(0, 1500),\n    stack: cleanStringForJson(errorNode.json.stack).substring(0, 1500),\n    httpStatus: errorNode.json.statusCode || errorNode.json.code || errorNode.json.status || null,\n    statusCode: errorNode.json.statusCode || errorNode.json.status || null,\n    errorCode: errorNode.json.code || null\n  };\n  hasError = true;\n}\n\nif (!hasError) {\n  console.log('✅ Hata yok');\n  return [];\n}\n\nconsole.log('🧹 Tüm field\\'lar temizlendi');\n\n// ================================================\n// FULL ERROR DATA - TEMİZ FORMAT\n// ================================================\nreturn [{ \n  json: {\n    ...errorData,\n    workflowName: 'Danistay Scraper - Error Fixed-Updated',\n    executionId: $workflow.id || 'unknown',\n    nodeName: 'HTTP Convert to PDF',\n    stateCouncilId: originalMetadata?.stateCouncilId || null,\n    chamber: cleanStringForJson(originalMetadata?.chamber || ''),\n    baseNo: originalMetadata?.baseNo || null,\n    decisionNo: originalMetadata?.decisionNo || null,\n    filePath: cleanStringForJson(originalMetadata?.filePath || ''),\n    url: cleanStringForJson(errorNode.json.url || originalMetadata?.url || ''),\n    affectedData: {\n      chamber: cleanStringForJson(originalMetadata?.chamber || ''),\n      baseNo: originalMetadata?.baseNo || null,\n      decisionNo: originalMetadata?.decisionNo || null,\n      filePath: cleanStringForJson(originalMetadata?.filePath || ''),\n      url: cleanStringForJson(errorNode.json.url || originalMetadata?.url || '')\n    }\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3792,
+        -1920
+      ],
+      "id": "d8dea078-7e9b-4ebe-811d-e691752911c2",
+      "name": "Prepare Error - HTTP Convert to PDF",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "jsCode": "// ================================================\n// PREPARE ERROR DATA - FULL CLEANING & FIX\n// ================================================\n\nconst errorNode = $input.first();\n\n// Loop metadata\nlet originalMetadata = {};\ntry {\n  const loopNode = $('Loop Over Items');\n  if (loopNode && loopNode.last) {\n    originalMetadata = loopNode.last().json || {};\n  }\n} catch (e) {\n  console.log('⚠️ Loop metadata bulunamadı');\n}\n\n// ================================================\n// TEMİZLEME FONKSİYONU - KRİTİK!\n// ================================================\nfunction cleanStringForJson(str) {\n  if (!str) return '';\n  str = String(str);\n  return str\n    .replace(/\\\\/g, '\\\\\\\\')\n    .replace(/\"/g, '\\\\\"')\n    .replace(/\\n/g, '\\\\n')\n    .replace(/\\r/g, '\\\\r')\n    .replace(/\\t/g, '\\\\t')\n    .trim();\n}\n\n// Hata kontrolü\nif (!errorNode.json.error && !errorNode.json.message && \n    (!errorNode.json.statusCode || errorNode.json.statusCode < 400)) {\n  console.log('✅ Hata yok');\n  return [];\n}\n\n// ERROR DATA\nlet errorData = {};\nif (errorNode.json.error && typeof errorNode.json.error === 'object') {\n  const nestedError = errorNode.json.error;\n  errorData = {\n    errorMessage: cleanStringForJson(nestedError.message),\n    message: cleanStringForJson(nestedError.message),\n    error: cleanStringForJson(nestedError.message),\n    errorStack: cleanStringForJson(nestedError.stack).substring(0, 1500),\n    stack: cleanStringForJson(nestedError.stack).substring(0, 1500),\n    httpStatus: nestedError.status || nestedError.statusCode || null,\n    statusCode: nestedError.status || nestedError.statusCode || null,\n    errorCode: nestedError.code || null\n  };\n} else {\n  errorData = {\n    errorMessage: cleanStringForJson(errorNode.json.message || errorNode.json.error),\n    message: cleanStringForJson(errorNode.json.message),\n    error: cleanStringForJson(errorNode.json.error || ''),\n    errorStack: cleanStringForJson(errorNode.json.stack).substring(0, 1500),\n    stack: cleanStringForJson(errorNode.json.stack).substring(0, 1500),\n    httpStatus: errorNode.json.statusCode || errorNode.json.httpStatus || null,\n    statusCode: errorNode.json.statusCode || null,\n    errorCode: errorNode.json.code || null\n  };\n}\n\n// FULL ERROR DATA\nreturn [{\n  json: {\n    ...errorData,\n    workflowName: 'Danistay Scraper - Error Fixed-Updated',\n    executionId: $workflow.id || 'unknown',\n    nodeName: 'IF: Has Error? Process HTML & Prepare PDF',  // ⚠️ HER NODE İÇİN FARKLI!\n    stateCouncilId: originalMetadata?.stateCouncilId || null,\n    chamber: cleanStringForJson(originalMetadata?.chamber || ''),\n    baseNo: originalMetadata?.baseNo || null,\n    decisionNo: originalMetadata?.decisionNo || null,\n    filePath: cleanStringForJson(originalMetadata?.filePath || ''),\n    url: cleanStringForJson(errorNode.json.url || originalMetadata?.url || ''),\n    affectedData: {\n      chamber: cleanStringForJson(originalMetadata?.chamber || ''),\n      baseNo: originalMetadata?.baseNo || null,\n      decisionNo: originalMetadata?.decisionNo || null,\n      filePath: cleanStringForJson(originalMetadata?.filePath || ''),\n      url: cleanStringForJson(errorNode.json.url || originalMetadata?.url || '')\n    }\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3344,
+        -1952
+      ],
+      "id": "4a3e9c5f-b136-43cc-82d0-19cfb846a70e",
+      "name": "Prepare Error -Process HTML & Prepare PDF",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// ================================================\n// PREPARE ERROR DATA - FULL CLEANING & FIX\n// ================================================\n\nconst errorNode = $input.first();\n\n// Loop metadata\nlet originalMetadata = {};\ntry {\n  const loopNode = $('Loop Over Items');\n  if (loopNode && loopNode.last) {\n    originalMetadata = loopNode.last().json || {};\n  }\n} catch (e) {\n  console.log('⚠️ Loop metadata bulunamadı');\n}\n\n// ================================================\n// TEMİZLEME FONKSİYONU - KRİTİK!\n// ================================================\nfunction cleanStringForJson(str) {\n  if (!str) return '';\n  str = String(str);\n  return str\n    .replace(/\\\\/g, '\\\\\\\\')\n    .replace(/\"/g, '\\\\\"')\n    .replace(/\\n/g, '\\\\n')\n    .replace(/\\r/g, '\\\\r')\n    .replace(/\\t/g, '\\\\t')\n    .trim();\n}\n\n// Hata kontrolü\nif (!errorNode.json.error && !errorNode.json.message && \n    (!errorNode.json.statusCode || errorNode.json.statusCode < 400)) {\n  console.log('✅ Hata yok');\n  return [];\n}\n\n// ERROR DATA\nlet errorData = {};\nif (errorNode.json.error && typeof errorNode.json.error === 'object') {\n  const nestedError = errorNode.json.error;\n  errorData = {\n    errorMessage: cleanStringForJson(nestedError.message),\n    message: cleanStringForJson(nestedError.message),\n    error: cleanStringForJson(nestedError.message),\n    errorStack: cleanStringForJson(nestedError.stack).substring(0, 1500),\n    stack: cleanStringForJson(nestedError.stack).substring(0, 1500),\n    httpStatus: nestedError.status || nestedError.statusCode || null,\n    statusCode: nestedError.status || nestedError.statusCode || null,\n    errorCode: nestedError.code || null\n  };\n} else {\n  errorData = {\n    errorMessage: cleanStringForJson(errorNode.json.message || errorNode.json.error),\n    message: cleanStringForJson(errorNode.json.message),\n    error: cleanStringForJson(errorNode.json.error || ''),\n    errorStack: cleanStringForJson(errorNode.json.stack).substring(0, 1500),\n    stack: cleanStringForJson(errorNode.json.stack).substring(0, 1500),\n    httpStatus: errorNode.json.statusCode || errorNode.json.httpStatus || null,\n    statusCode: errorNode.json.statusCode || null,\n    errorCode: errorNode.json.code || null\n  };\n}\n\n// FULL ERROR DATA\nreturn [{\n  json: {\n    ...errorData,\n    workflowName: 'Danistay Scraper - Error Fixed-Updated',\n    executionId: $workflow.id || 'unknown',\n    nodeName: 'IF: Has Error? HTTP Get HTML Document',  // ⚠️ HER NODE İÇİN FARKLI!\n    stateCouncilId: originalMetadata?.stateCouncilId || null,\n    chamber: cleanStringForJson(originalMetadata?.chamber || ''),\n    baseNo: originalMetadata?.baseNo || null,\n    decisionNo: originalMetadata?.decisionNo || null,\n    filePath: cleanStringForJson(originalMetadata?.filePath || ''),\n    url: cleanStringForJson(errorNode.json.url || originalMetadata?.url || ''),\n    affectedData: {\n      chamber: cleanStringForJson(originalMetadata?.chamber || ''),\n      baseNo: originalMetadata?.baseNo || null,\n      decisionNo: originalMetadata?.decisionNo || null,\n      filePath: cleanStringForJson(originalMetadata?.filePath || ''),\n      url: cleanStringForJson(errorNode.json.url || originalMetadata?.url || '')\n    }\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2752,
+        -1984
+      ],
+      "id": "7df23032-91f4-4a7d-9f0b-37966fa46618",
+      "name": "Prepare Error - HTTP Get HTML Document",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "bXB1Je2qGWFukf9d",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/bXB1Je2qGWFukf9d",
+          "cachedResultName": "Error Handler Subworkflow"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {}
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        2944,
+        -1984
+      ],
+      "id": "341d505e-bf18-401e-aada-5d022de3e63b",
+      "name": "Call 'Error Handler Subworkflow'-HTTP Get HTML Document"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "bXB1Je2qGWFukf9d",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/bXB1Je2qGWFukf9d",
+          "cachedResultName": "Error Handler Subworkflow"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {}
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        3552,
+        -1952
+      ],
+      "id": "d3b564c0-414f-45e5-83ab-8d9554950c65",
+      "name": "Call 'Error Handler Subworkflow'-Process HTML & Prepare PDF"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "bXB1Je2qGWFukf9d",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/bXB1Je2qGWFukf9d",
+          "cachedResultName": "Error Handler Subworkflow"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {}
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        3984,
+        -1920
+      ],
+      "id": "6bd79c22-e5f5-4a48-943f-42127be22ad3",
+      "name": "Call 'Error Handler Subworkflow'-HTTP Convert to PDF"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "bXB1Je2qGWFukf9d",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/bXB1Je2qGWFukf9d",
+          "cachedResultName": "Error Handler Subworkflow"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {}
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        5280,
+        -1824
+      ],
+      "id": "b5efb30e-3898-456d-be10-c9a28acbf4b2",
+      "name": "Call 'Error Handler Subworkflow'-Insert to MongoDB"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "bXB1Je2qGWFukf9d",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/bXB1Je2qGWFukf9d",
+          "cachedResultName": "Error Handler Subworkflow"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {}
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        -112,
+        -2208
+      ],
+      "id": "8d9cf9f3-1659-48c3-aebf-aa05dd33ae21",
+      "name": "Call 'Error Handler Subworkflow'-Http Request for List"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ================================================\n// MERGE METADATA WITH HTML RESPONSE\n// HTTP Get HTML sonrası metadata kaybolmasını önler\n// ================================================\n\nconst httpResponse = $input.first(); // HTTP Get HTML Document'ten gelen\nconst loopMetadata = $('Loop Over Items').last().json; // Loop'tan gelen original metadata\n\nconsole.log('🔵 HTTP Response keys:', Object.keys(httpResponse.json));\nconsole.log('🔵 Loop Metadata keys:', Object.keys(loopMetadata));\n\n// HTTP response'dan HTML content'i al\nconst htmlContent = httpResponse.json.data || httpResponse.json;\n\n// Loop metadata ile birleştir\nconst mergedData = {\n  ...loopMetadata,           // Loop'tan gelen TÜM metadata (baseNo, decisionNo, stateCouncilId, etc.)\n  data: htmlContent,         // HTTP'den gelen HTML content\n  htmlResponse: htmlContent  // Alternatif field\n};\n\nconsole.log('✅ Merged data - stateCouncilId:', mergedData.stateCouncilId);\nconsole.log('✅ Merged data - baseNo:', mergedData.baseNo);\nconsole.log('✅ Merged data - decisionNo:', mergedData.decisionNo);\nconsole.log('✅ Merged data - chamber:', mergedData.chamber);\nconsole.log('📄 HTML content length:', htmlContent?.length || 0);\n\nreturn [{\n  json: mergedData\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2816,
+        -1680
+      ],
+      "id": "f63922a7-3260-49e0-898b-cb7af5e33f7f",
+      "name": "Merge Metadata with HTML"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c4fd5377-a8fd-4e30-afa3-097900249693",
+              "leftValue": "={{ $json.error !== undefined }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "328a096a-9f6b-43f9-aa90-582c7e43761d",
+              "leftValue": "={{ $json.statusCode >= 400 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4864,
+        -1648
+      ],
+      "id": "d6f83c51-db37-4857-8569-9bcf820d1d72",
+      "name": "IF: Has Error? Insert to MongoDB",
+      "executeOnce": false,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c4fd5377-a8fd-4e30-afa3-097900249693",
+              "leftValue": "={{ $json.error !== undefined }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "328a096a-9f6b-43f9-aa90-582c7e43761d",
+              "leftValue": "={{ $json.statusCode >= 400 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3568,
+        -1664
+      ],
+      "id": "a096c718-2f68-414b-a342-be58a919a78d",
+      "name": "IF: Has Error? HTTP Convert to PDF",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c4fd5377-a8fd-4e30-afa3-097900249693",
+              "leftValue": "={{ $json.error !== undefined }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "328a096a-9f6b-43f9-aa90-582c7e43761d",
+              "leftValue": "={{ $json.statusCode >= 400 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2640,
+        -1696
+      ],
+      "id": "2753791a-70c5-476e-9ab4-41697e4d0e8a",
+      "name": "IF: Has Error? HTTP Get HTML Document",
+      "executeOnce": false,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c4fd5377-a8fd-4e30-afa3-097900249693",
+              "leftValue": "={{ $json.error !== undefined }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "328a096a-9f6b-43f9-aa90-582c7e43761d",
+              "leftValue": "={{ $json.statusCode >= 400 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "c7aa9919-43c5-4282-b7ee-3b8d5f0eb145",
+              "leftValue": "={{ !$json.pdfRequest }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "5c71783b-e54d-4d8f-8675-f56d360667ec",
+              "leftValue": "={{ !$json.documentHash }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "b1b223d3-94e5-4bfa-aac0-b094ec5dd1e5",
+              "leftValue": "={{ !$json.htmlContent || $json.htmlContent.length < 200 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3184,
+        -1680
+      ],
+      "id": "c7c697bb-0a49-4ddf-bcc4-c906908e5c4b",
+      "name": "IF: Has Error? Process HTML & Prepare PDF",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c4fd5377-a8fd-4e30-afa3-097900249693",
+              "leftValue": "={{ $json.error !== undefined }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "328a096a-9f6b-43f9-aa90-582c7e43761d",
+              "leftValue": "={{ $json.statusCode >= 400 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -400,
+        -1984
+      ],
+      "id": "cda525da-6944-4245-be04-1c77989a1f20",
+      "name": "IF: Has Error? Http Request for List",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Type: Code\n\n// Setting Parameters'dan begin_page al\nconst currentPage = $('Setting Parameters').first().json.begin_page;\nconst nextPage = currentPage + 1;\n\nconsole.log('🔄 Current page:', currentPage);\nconsole.log('➡️ Next page:', nextPage);\n\nreturn [{\n  json: {\n    DocType: 'danistay',\n    begin_page: nextPage\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5264,
+        -1616
+      ],
+      "id": "5369c606-2a1e-43be-b301-62723ff6be67",
+      "name": "Calculate Next Page"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Wait Short Time": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert to MongoDB": {
+      "main": [
+        [
+          {
+            "node": "IF: Has Error? Insert to MongoDB",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare MongoDB Document": {
+      "main": [
+        [
+          {
+            "node": "Insert to MongoDB",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Random Time": {
+      "main": [
+        [
+          {
+            "node": "Prepare MongoDB Document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean Data": {
+      "main": [
+        [
+          {
+            "node": "Wait Random Time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Get HTML Document": {
+      "main": [
+        [
+          {
+            "node": "IF: Has Error? HTTP Get HTML Document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "Calculate Next Page",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HTTP Get HTML Document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Items for Loop": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Check for New IDs": {
+      "main": [
+        [
+          {
+            "node": "Prepare Items for Loop",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update Page Counter No New",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compare IDs": {
+      "main": [
+        [
+          {
+            "node": "If Check for New IDs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate Existing Data": {
+      "main": [
+        [
+          {
+            "node": "Compare IDs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DB Check for Existing Ids": {
+      "main": [
+        [
+          {
+            "node": "Aggregate Existing Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate All IDs": {
+      "main": [
+        [
+          {
+            "node": "DB Check for Existing Ids",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check If Reset Needed": {
+      "main": [
+        [
+          {
+            "node": "Reset Page to 1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Aggregate All IDs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check If Error": {
+      "main": [
+        [
+          {
+            "node": "Error Wait 5 Min",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check If Reset Needed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Response Parser": {
+      "main": [
+        [
+          {
+            "node": "Check If Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Http Request for List": {
+      "main": [
+        [
+          {
+            "node": "IF: Has Error? Http Request for List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Initial Wait": {
+      "main": [
+        [
+          {
+            "node": "Prepare API Body",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DB Check for Begin Page": {
+      "main": [
+        [
+          {
+            "node": "Setting Parameters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "DB Check for Begin Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save to PDF": {
+      "main": [
+        [
+          {
+            "node": "Clean Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Convert to PDF": {
+      "main": [
+        [
+          {
+            "node": "IF: Has Error? HTTP Convert to PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process PDF Response": {
+      "main": [
+        [
+          {
+            "node": "Save to PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Setting Parameters": {
+      "main": [
+        [
+          {
+            "node": "Initial Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare API Body": {
+      "main": [
+        [
+          {
+            "node": "Http Request for List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process HTML & Prepare PDF": {
+      "main": [
+        [
+          {
+            "node": "IF: Has Error? Process HTML & Prepare PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Error -Http Request for List": {
+      "main": [
+        [
+          {
+            "node": "Call 'Error Handler Subworkflow'-Http Request for List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Error - Insert to MongoDB": {
+      "main": [
+        [
+          {
+            "node": "Call 'Error Handler Subworkflow'-Insert to MongoDB",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Error - HTTP Convert to PDF": {
+      "main": [
+        [
+          {
+            "node": "Call 'Error Handler Subworkflow'-HTTP Convert to PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Error -Process HTML & Prepare PDF": {
+      "main": [
+        [
+          {
+            "node": "Call 'Error Handler Subworkflow'-Process HTML & Prepare PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Error - HTTP Get HTML Document": {
+      "main": [
+        [
+          {
+            "node": "Call 'Error Handler Subworkflow'-HTTP Get HTML Document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'Error Handler Subworkflow'-HTTP Get HTML Document": {
+      "main": [
+        []
+      ]
+    },
+    "Call 'Error Handler Subworkflow'-Process HTML & Prepare PDF": {
+      "main": [
+        []
+      ]
+    },
+    "Call 'Error Handler Subworkflow'-HTTP Convert to PDF": {
+      "main": [
+        []
+      ]
+    },
+    "Call 'Error Handler Subworkflow'-Insert to MongoDB": {
+      "main": [
+        []
+      ]
+    },
+    "Call 'Error Handler Subworkflow'-Http Request for List": {
+      "main": [
+        []
+      ]
+    },
+    "Merge Metadata with HTML": {
+      "main": [
+        [
+          {
+            "node": "Process HTML & Prepare PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Has Error? Insert to MongoDB": {
+      "main": [
+        [
+          {
+            "node": "Prepare Error - Insert to MongoDB",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait Short Time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Has Error? HTTP Convert to PDF": {
+      "main": [
+        [
+          {
+            "node": "Prepare Error - HTTP Convert to PDF",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Process PDF Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Has Error? HTTP Get HTML Document": {
+      "main": [
+        [
+          {
+            "node": "Prepare Error - HTTP Get HTML Document",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Merge Metadata with HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Has Error? Process HTML & Prepare PDF": {
+      "main": [
+        [
+          {
+            "node": "Prepare Error -Process HTML & Prepare PDF",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HTTP Convert to PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Has Error? Http Request for List": {
+      "main": [
+        [
+          {
+            "node": "Prepare Error -Http Request for List",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Response Parser",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculate Next Page": {
+      "main": [
+        [
+          {
+            "node": "Update Page Counter After Loop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Istanbul",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "5f518536-07c4-478b-8630-b23bcfec560f",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1279e9747186b946c4b23b4c47b8ea1a8cbe04561c067919e793b972d0b0b455"
+  },
+  "id": "V4GKQgtF7iMwHKzu",
+  "tags": []
+}

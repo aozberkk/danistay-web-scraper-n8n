@@ -1,0 +1,369 @@
+{
+  "name": "Error Handler Subworkflow",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "// ================================================\n// ERROR DATA PREPARATION - FIX\n// ================================================\n\nconst errorNode = $input.first();\n\nconsole.log('📥 Error data alındı');\n\n// ANA WORKFLOW'DAN GELEN BİLGİLERİ KORU!\nconst originalNodeName = errorNode.json.nodeName || 'Unknown Node';\nconst originalWorkflowName = errorNode.json.workflowName || 'Danistay Scraper - Error Fixed-Updated';  // ✅ DEĞİŞTİ\n\nconsole.log('🏷️ Original Node:', originalNodeName);\nconsole.log('🏷️ Original Workflow:', originalWorkflowName);\n\n// ERROR ID GENERATION\nconst timestamp = new Date();\nconst dateStr = timestamp.toISOString().replace(/[-:\\.]/g, '').substring(0, 15).replace('T', 'T');\nconst randomStr = Math.random().toString(36).substring(2, 8);\nconst errorId = `ERR_${dateStr}_${randomStr}`;\n\n// ERROR TYPE CLASSIFICATION\nconst errorMessage = errorNode.json.errorMessage || errorNode.json.message || '';\nconst httpStatus = errorNode.json.httpStatus || errorNode.json.statusCode;\n\nlet errorType = 'UNKNOWN_ERROR';\n\nif (httpStatus === 404) errorType = 'CONTENT_NOT_FOUND';\nelse if (httpStatus === 403) errorType = 'ACCESS_FORBIDDEN';\nelse if (httpStatus === 401) errorType = 'AUTHENTICATION_FAILED';\nelse if (httpStatus === 500) errorType = 'SERVER_ERROR';\nelse if (httpStatus === 503) errorType = 'SERVICE_UNAVAILABLE';\nelse if (errorMessage.includes('timeout')) errorType = 'TIMEOUT_ERROR';\nelse if (errorMessage.includes('network')) errorType = 'NETWORK_ERROR';\nelse if (errorMessage.includes('parse') || errorMessage.includes('JSON')) errorType = 'PARSE_ERROR';\nelse if (errorMessage.includes('SQL') || errorMessage.includes('database')) errorType = 'DATABASE_ERROR';\n\n// FULL ERROR DATA\nconst fullErrorData = {\n  errorId: errorId,\n  timestamp: timestamp.toISOString(),\n  workflowName: originalWorkflowName,\n  workflowExecutionId: errorNode.json.executionId || $execution.id,\n  nodeName: originalNodeName,\n  errorType: errorType,\n  errorMessage: errorNode.json.errorMessage || 'Unknown error',\n  errorStack: errorNode.json.errorStack || '',\n  httpStatus: httpStatus || null,\n  stateCouncilId: errorNode.json.stateCouncilId || null,\n  affectedData: errorNode.json.affectedData || {},\n  aiAnalysis: {\n    analyzed: false,\n    analyzedAt: null,\n    rootCause: null,\n    solution: null,\n    technicalDetails: null,\n    preventiveMeasures: null,\n    severity: httpStatus >= 500 ? 'CRITICAL' : httpStatus >= 400 ? 'HIGH' : 'MEDIUM',\n    urgency: null\n  },\n  mailSent: false,\n  mailSentAt: null,\n  resolved: false,\n  resolvedAt: null,\n  resolvedBy: null,\n  notes: ''\n};\n\nconsole.log('✅ Error data hazırlandı');\nconsole.log('🔴 Error Type:', fullErrorData.errorType);\nconsole.log('📝 Node:', fullErrorData.nodeName);\nconsole.log('📝 Workflow:', fullErrorData.workflowName);\n\nreturn [{ json: fullErrorData }];"
+      },
+      "id": "fdbf79ec-35fb-4b5e-8917-c3e011bbf0e0",
+      "name": "Error Data Preparation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -448,
+        -48
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "collection": "error_logs",
+        "fields": "=errorId,timestamp,workflowName,workflowExecutionId,nodeName,errorType,errorMessage,errorStack,httpStatus,stateCouncilId,affectedData,aiAnalysis,mailSent,mailSentAt,resolved,resolvedAt,resolvedBy,notes",
+        "options": {}
+      },
+      "id": "65ef2955-c6ea-4893-b0db-977994de000c",
+      "name": "MongoDB: Insert Error Log",
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1,
+      "position": [
+        528,
+        -224
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "mongoDb": {
+          "id": "crDUNvgz79kRGARH",
+          "name": "MongoDB account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={{$env.GEMINI_API_KEY}}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"contents\": [\n    {\n      \"parts\": [\n        {\n          \"text\": \"Sen bir sistem yöneticisi ve hata analiz uzmanısın. Aşağıdaki hatayı analiz et ve Türkçe detaylı çözüm öner:\\n\\nHata Türü: {{$json.errorType}}\\nHata Mesajı: {{$json.errorMessage}}\\nHTTP Durum: {{$json.httpStatus}}\\nNode: {{$json.nodeName}}\\nWorkflow: {{$json.workflowName}}\\nState Council ID: {{$json.stateCouncilId}}\\n\\nLütfen analizini şu JSON formatında ver:\\n{\\n  \\\"rootCause\\\": \\\"Kök neden açıklaması\\\",\\n  \\\"technicalDetails\\\": \\\"Teknik detaylar\\\",\\n  \\\"solution\\\": \\\"Adım adım çözüm önerileri\\\",\\n  \\\"preventiveMeasures\\\": \\\"Önleyici tedbirler\\\",\\n  \\\"urgency\\\": \\\"LOW/MEDIUM/HIGH/CRITICAL\\\"\\n}\\n\\nSadece geçerli JSON döndür, markdown veya ekstra metin ekleme.\"\n        }\n      ]\n    }\n  ],\n  \"generationConfig\": {\n    \"temperature\": 0.7,\n    \"topK\": 40,\n    \"topP\": 0.95,\n    \"maxOutputTokens\": 4096\n  }\n}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 80000
+        }
+      },
+      "id": "43e616be-d2fa-4f45-9e35-ad555602d630",
+      "name": "Gemini AI: Analyze Error",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        -224,
+        -64
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Gemini API response structure\nconst geminiResponse = $json;\n\ntry {\n  console.log('🔍 Gemini Response:', JSON.stringify(geminiResponse, null, 2));\n  \n  // Gemini response'tan text'i al\n  let responseText = geminiResponse.candidates?.[0]?.content?.parts?.[0]?.text;\n  \n  if (!responseText) {\n    const finishReason = geminiResponse.candidates?.[0]?.finishReason;\n    throw new Error(`Gemini response boş. Finish reason: ${finishReason}`);\n  }\n  \n  console.log('📝 Raw response length:', responseText.length);\n  \n  // JSON temizleme (markdown varsa)\n  let cleanJson = responseText\n    .replace(/```json\\n?/g, '')\n    .replace(/```\\n?/g, '')\n    .trim();\n  \n  // EKSTRA TEMİZLEME: Hatalı kaçış karakterlerini düzelt\n  cleanJson = cleanJson\n    .replace(/\\\\\\\\/g, '\\\\')  // Çift backslash'ları tekleştir\n    .replace(/\\\\n/g, ' ')    // Newline karakterlerini boşlukla değiştir\n    .replace(/\\\\t/g, ' ')    // Tab karakterlerini boşlukla değiştir\n    .replace(/\\n/g, ' ')     // Gerçek newline'ları boşlukla değiştir\n    .replace(/\\r/g, '')      // Carriage return'leri sil\n    .replace(/\\s+/g, ' ')    // Çoklu boşlukları teke indir\n    .trim();\n  \n  console.log('🧹 Cleaned JSON length:', cleanJson.length);\n  \n  // JSON parse dene\n  let aiResponse;\n  try {\n    aiResponse = JSON.parse(cleanJson);\n  } catch (parseError) {\n    console.error('❌ JSON parse hatası:', parseError.message);\n    console.error('📋 Problematik JSON (ilk 500 karakter):', cleanJson.substring(0, 500));\n    \n    // Son çare: Manuel düzeltme dene\n    // Tırnak işareti problemlerini düzelt\n    cleanJson = cleanJson.replace(/([^\\\\])\"/g, '$1\\\\\"');  // Kaçış olmayan tırnakları düzelt\n    \n    try {\n      aiResponse = JSON.parse(cleanJson);\n      console.log('✅ Manuel düzeltme ile parse başarılı!');\n    } catch (secondError) {\n      throw new Error(`JSON parse başarısız (2. deneme): ${secondError.message}`);\n    }\n  }\n  \n  console.log('✅ AI analysis başarılı');\n  \n  // Original error data'yı al\n  const originalError = $('Error Data Preparation').first().json;\n  \n  // AI analysis ile birleştir\n  return [{\n    json: {\n      ...originalError,\n      aiAnalysis: {\n        analyzed: true,\n        analyzedAt: new Date().toISOString(),\n        rootCause: aiResponse.rootCause || 'Unknown',\n        solution: aiResponse.solution || 'No solution provided',\n        technicalDetails: aiResponse.technicalDetails || '',\n        preventiveMeasures: aiResponse.preventiveMeasures || '',\n        urgency: aiResponse.urgency || 'MEDIUM'\n      }\n    }\n  }];\n  \n} catch (e) {\n  console.error('❌ AI response parse hatası:', e.message);\n  console.error('📋 Full response:', JSON.stringify(geminiResponse, null, 2));\n  \n  // Fallback: AI analiz başarısız olursa\n  const originalError = $('Error Data Preparation').first().json;\n  \n  return [{\n    json: {\n      ...originalError,\n      aiAnalysis: {\n        analyzed: false,\n        analyzedAt: new Date().toISOString(),\n        rootCause: 'AI analizi başarısız: ' + e.message,\n        solution: 'Manuel inceleme gerekiyor',\n        technicalDetails: 'Parse error',\n        preventiveMeasures: 'AI response formatını kontrol et - maxOutputTokens artırıldı mı?',\n        urgency: 'MEDIUM'\n      }\n    }\n  }];\n}"
+      },
+      "id": "2b069d64-8e7a-475d-8129-9edfd391225a",
+      "name": "Parse AI Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        -64
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "collection": "error_logs",
+        "updateKey": "errorId",
+        "fields": "aiAnalysis",
+        "options": {}
+      },
+      "id": "330b0611-6471-47b5-839f-21b220b8cc82",
+      "name": "MongoDB: Update AI Analysis",
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1,
+      "position": [
+        288,
+        -64
+      ],
+      "credentials": {
+        "mongoDb": {
+          "id": "crDUNvgz79kRGARH",
+          "name": "MongoDB account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// ================================================\n// PREPARE EMAIL - PARSE AI RESPONSE'TAN VERİ AL\n// ================================================\n\n// Parse AI Response'tan direkt veri al\nconst error = $('Parse AI Response').first().json;\n\nconsole.log('📧 Preparing email...');\nconsole.log('🔍 Error ID:', error.errorId);\nconsole.log('🔍 Error Type:', error.errorType);\nconsole.log('🔍 Node Name:', error.nodeName);\n\n// Check if data exists\nif (!error.errorId) {\n  console.log('❌ ERROR: No error data!');\n  console.log('Full input:', JSON.stringify(error, null, 2));\n}\n\nconst severity = error.aiAnalysis?.severity || 'HIGH';\n\n// Simple HTML\nconst emailHtml = `\n<html>\n<head><meta charset=\"UTF-8\"></head>\n<body style=\"font-family: Arial; padding: 20px; background: #f5f5f5;\">\n  <div style=\"max-width: 600px; margin: 0 auto; background: white; padding: 20px; border-radius: 8px;\">\n    <h1 style=\"color: #f57c00;\">🚨 ${severity} ERROR</h1>\n    <hr>\n    <p><strong>Error ID:</strong> ${error.errorId || 'N/A'}</p>\n    <p><strong>Type:</strong> ${error.errorType || 'N/A'}</p>\n    <p><strong>Node:</strong> ${error.nodeName || 'N/A'}</p>\n    <p><strong>Workflow:</strong> ${error.workflowName || 'N/A'}</p>\n    <p><strong>Message:</strong> ${error.errorMessage || 'N/A'}</p>\n    <p><strong>HTTP Status:</strong> ${error.httpStatus || 'N/A'}</p>\n    <p><strong>Time:</strong> ${error.timestamp || 'N/A'}</p>\n    ${error.stateCouncilId ? `\n    <hr>\n    <h3>📋 Etkilenen Veri</h3>\n    <p><strong>Council ID:</strong> ${error.stateCouncilId}</p>\n    <p><strong>Daire:</strong> ${error.affectedData?.chamber || '-'}</p>\n    <p><strong>Esas No:</strong> ${error.affectedData?.baseNo || '-'}</p>\n    <p><strong>Karar No:</strong> ${error.affectedData?.decisionNo || '-'}</p>\n    ` : ''}\n    ${error.aiAnalysis?.analyzed ? `\n    <hr>\n    <h3>🤖 AI Analizi</h3>\n    <p><strong>Kök Neden:</strong> ${error.aiAnalysis.rootCause}</p>\n    <p><strong>Çözüm:</strong></p>\n    <ul>\n      ${Array.isArray(error.aiAnalysis.solution) \n        ? error.aiAnalysis.solution.map(s => `<li>${s}</li>`).join('') \n        : `<li>${error.aiAnalysis.solution}</li>`}\n    </ul>\n    <p><strong>Teknik Detaylar:</strong> ${error.aiAnalysis.technicalDetails}</p>\n    <p><strong>Önleyici Tedbirler:</strong></p>\n    <ul>\n      ${Array.isArray(error.aiAnalysis.preventiveMeasures) \n        ? error.aiAnalysis.preventiveMeasures.map(p => `<li>${p}</li>`).join('') \n        : `<li>${error.aiAnalysis.preventiveMeasures}</li>`}\n    </ul>\n    <p><strong>Aciliyet:</strong> <span style=\"color: #d32f2f; font-weight: bold;\">${error.aiAnalysis.urgency}</span></p>\n    ` : ''}\n  </div>\n</body>\n</html>\n`;\n\nreturn [{\n  json: {\n    errorId: error.errorId,\n    emailTo: process.env.ALERT_TO_EMAIL || 'your-email@example.com',\n    emailSubject: `🚨 ${severity} - ${error.errorType || 'ERROR'} - ${error.nodeName || 'Unknown'}`,\n    emailContent: emailHtml,\n    errorData: error\n  }\n}];"
+      },
+      "id": "7f0dd6c4-a166-40d5-af24-45ebec992339",
+      "name": "Prepare Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        288,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $env.ALERT_FROM_EMAIL || 'noreply@example.com' }}",
+        "toEmail": "={{ $json.emailTo || $env.ALERT_TO_EMAIL || 'your-email@example.com' }}",
+        "subject": "={{ $json.emailSubject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.emailContent }}",
+        "options": {}
+      },
+      "id": "fd9972cd-f970-437b-b147-e210189840f0",
+      "name": "Send Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2,
+      "position": [
+        496,
+        128
+      ],
+      "webhookId": "f3a0ec56-4833-4c95-b626-f26a4ee2e2ec",
+      "credentials": {
+        "smtp": {
+          "id": "HcjfPcX9YhjcG1Oj",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "collection": "error_logs",
+        "updateKey": "errorId",
+        "fields": "=mailSent,mailSentAt",
+        "options": {}
+      },
+      "id": "685fdae3-0d27-405a-b3f5-ba5cf85e8203",
+      "name": "MongoDB: Update Mail Status",
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1,
+      "position": [
+        896,
+        128
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "mongoDb": {
+          "id": "crDUNvgz79kRGARH",
+          "name": "MongoDB account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -672,
+        -48
+      ],
+      "id": "12fb0dd5-bba3-493d-8168-ebd3a6ce81ff",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "jsCode": "// MongoDB Insert'e gitmeden önce veriyi hazırla\nconst errorData = $input.first().json;\n\nconsole.log('📝 MongoDB Insert için veri hazırlanıyor...');\nconsole.log('Error ID:', errorData.errorId);\nconsole.log('Timestamp:', errorData.timestamp);\nconsole.log('Field sayısı:', Object.keys(errorData).length);\n\n// Tüm veriyi olduğu gibi döndür\nreturn [{ json: errorData }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        288,
+        -224
+      ],
+      "id": "1725f65d-18e1-4e5e-8d75-31fbedff40fa",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Send Email'den sonra mail status'u güncelle\nconst emailResult = $input.first().json;\nconst errorData = $('Parse AI Response').first().json;\n\nconsole.log('📧 Mail gönderildi, status güncelleniyor...');\nconsole.log('Error ID:', errorData.errorId);\nconsole.log('Mail messageId:', emailResult.messageId);\n\n// MongoDB Update için data hazırla\nreturn [{\n  json: {\n    errorId: errorData.errorId,\n    mailSent: true,\n    mailSentAt: new Date().toISOString()\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        704,
+        128
+      ],
+      "id": "01e0b3a0-8225-47fc-b8db-cf551684abd4",
+      "name": "Code in JavaScript1"
+    }
+  ],
+  "pinData": {
+    "When Executed by Another Workflow": [
+      {
+        "json": {
+          "errorMessage": "404 - Not Found",
+          "error": "404 - Not Found",
+          "message": "404 - Not Found",
+          "httpStatus": 404,
+          "statusCode": 404,
+          "errorCode": "ERR_BAD_REQUEST",
+          "nodeName": "HTTP Convert to PDF",
+          "workflowName": "Danistay Scraper - Error Fixed-Updated",
+          "stateCouncilId": 1173216600,
+          "chamber": "4. Daire",
+          "baseNo": 3777,
+          "decisionNo": 4587,
+          "affectedData": {
+            "chamber": "4. Daire",
+            "baseNo": 3777,
+            "decisionNo": 4587
+          }
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Error Data Preparation": {
+      "main": [
+        [
+          {
+            "node": "Gemini AI: Analyze Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MongoDB: Insert Error Log": {
+      "main": [
+        []
+      ]
+    },
+    "Gemini AI: Analyze Error": {
+      "main": [
+        [
+          {
+            "node": "Parse AI Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse AI Response": {
+      "main": [
+        [
+          {
+            "node": "Prepare Email",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "MongoDB: Update AI Analysis",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MongoDB: Update AI Analysis": {
+      "main": [
+        []
+      ]
+    },
+    "Prepare Email": {
+      "main": [
+        [
+          {
+            "node": "Send Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Email": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Error Data Preparation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MongoDB: Update Mail Status": {
+      "main": [
+        []
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "MongoDB: Insert Error Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "MongoDB: Update Mail Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Istanbul",
+    "saveDataSuccessExecution": "none",
+    "saveExecutionProgress": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "4839dc75-ace4-4fbb-853e-aed215ef1451",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1279e9747186b946c4b23b4c47b8ea1a8cbe04561c067919e793b972d0b0b455"
+  },
+  "id": "bXB1Je2qGWFukf9d",
+  "tags": []
+}

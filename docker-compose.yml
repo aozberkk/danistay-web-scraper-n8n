@@ -1,0 +1,84 @@
+version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:7.0
+    container_name: danistay-mongodb
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_DATABASE: danistay_db
+    volumes:
+      - mongodb_data:/data/db
+    ports:
+      - "27017:27017"
+    networks:
+      - danistay-network
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  browserless:
+    image: browserless/chromium:latest
+    container_name: danistay-browserless
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - MAX_CONCURRENT_SESSIONS=10
+      - CONNECTION_TIMEOUT=60000
+      - MAX_QUEUE_LENGTH=10
+    networks:
+      - danistay-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  n8n:
+    image: n8nio/n8n:1.121.3
+    container_name: danistay-n8n
+    restart: unless-stopped
+    ports:
+      - "${N8N_PORT:-5678}:5678"
+    environment:
+      - N8N_BASIC_AUTH_ACTIVE=true
+      - N8N_BASIC_AUTH_USER=${N8N_USER:-admin}
+      - N8N_BASIC_AUTH_PASSWORD=${N8N_PASSWORD:-changeme}
+      - N8N_HOST=${N8N_HOST:-localhost}
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=${N8N_PROTOCOL:-http}
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY}
+      - WEBHOOK_URL=${N8N_PROTOCOL:-http}://${N8N_HOST:-localhost}:${N8N_PORT:-5678}/
+      - GENERIC_TIMEZONE=${TZ:-Europe/Istanbul}
+      # MongoDB Connection
+      - DB_TYPE=mongodb
+      - DB_MONGODB_CONNECTION_URL=${MONGO_URI:-mongodb://mongodb:27017/danistay_db}
+      # Environment variables for workflows
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - ALERT_TO_EMAIL=${ALERT_TO_EMAIL}
+      - ALERT_FROM_EMAIL=${ALERT_FROM_EMAIL}
+      - BROWSERLESS_URL=${BROWSERLESS_URL:-http://browserless:3000/pdf}
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./data:/data
+    networks:
+      - danistay-network
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      browserless:
+        condition: service_healthy
+
+volumes:
+  mongodb_data:
+    driver: local
+  n8n_data:
+    driver: local
+
+networks:
+  danistay-network:
+    driver: bridge
+
